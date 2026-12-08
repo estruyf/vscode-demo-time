@@ -72,6 +72,10 @@ html,
 body {
   margin: 0;
   padding: 0;
+}
+
+/* Fallback font without specificity, so a custom theme that sets its font on :root wins */
+:where(html) {
   font-family: -apple-system, BlinkMacSystemFont, sans-serif;
 }
 

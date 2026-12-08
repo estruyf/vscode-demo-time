@@ -3,14 +3,17 @@ import { Extension } from './Extension';
 import { DemoStatusBar } from './DemoStatusBar';
 import { Logger } from './Logger';
 import {
+  extractThemeAtRules,
   getAbsolutePath,
   getNextSlideIndex,
   getTheme,
+  getThemeAtRulesStyle,
   parseSlideFile,
   readFile,
   rebaseCssUrls,
   resolveSlideCodeFiles,
   scopeSlideStyles,
+  ThemeAtRules,
   writeFile,
 } from '../utils';
 import {
@@ -444,6 +447,8 @@ export class ScreenshotService {
 
     // Custom themes on global level
     const customThemes = [];
+    // The `@import` and `@font-face` rules of the custom theme, which go in a plain style block
+    const themeAtRules: ThemeAtRules = { imports: [], fontFaces: [] };
     const customThemeUrls = [];
     const globalCustomTheme = extension.getSetting<string>(Config.slides.customTheme);
     if (globalCustomTheme) {
@@ -454,7 +459,9 @@ export class ScreenshotService {
         const themeUri = Uri.joinPath(workspaceFolder.uri, globalCustomTheme);
         const theme = await readFile(themeUri);
         if (theme) {
-          customThemes.push(rebaseCssUrls(theme, themeUri.toString()));
+          customThemes.push(
+            extractThemeAtRules(rebaseCssUrls(theme, themeUri.toString()), themeAtRules),
+          );
         }
       }
     }
@@ -470,6 +477,7 @@ export class ScreenshotService {
   ${processedBaseStyles}
   ${themeCss}
   </style>
+  ${getThemeAtRulesStyle(themeAtRules)}
   ${
     customThemes.length ? `<style type="text/tailwindcss">${customThemes.join('\n')}</style>` : ``
   }  

@@ -18,6 +18,7 @@
 - Added the time to every line in the **Demo Time** output channel
 - Fix the `copy`, `move` and `rename` moves not waiting for the file operation, so the next move could start before the file was there
 - Fix going back to the previous scene opening its slides on the first slide instead of the last one, when your slides are split over multiple files
+- [#470](https://github.com/estruyf/vscode-demo-time/issues/470): Fix the PDF export ignoring the `demoTime.customTheme` setting and the `customTheme` front matter property, because the built-in theme overruled them. A custom theme that sets its font on `:root` now keeps that font in the PDF too, and the `@import` and `@font-face` rules of custom themes now load their fonts in the PDF export and slide screenshots
 - Fix the remote control showing the previous button and allowing `/api/previous` when the `demoTime.previousEnabled` setting is off
 - Added the **Show slide contents** item to the right-click menu of the slide preview, which opens the markdown of the slide in the editor with the cursor on the slide
 - Added **Change layout**, **Hide slide while presenting** / **Show slide while presenting**, **Insert slide after**, **Duplicate slide** and **Delete slide** to the right-click menu of the slide preview when you are not presenting. They update the markdown file of the slide and save it

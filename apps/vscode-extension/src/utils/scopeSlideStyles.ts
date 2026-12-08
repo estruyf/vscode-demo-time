@@ -45,3 +45,42 @@ export const rebaseCssUrls = (css: string, stylesheetUrl: string): string =>
       }
     },
   );
+
+export interface ThemeAtRules {
+  imports: string[];
+  fontFaces: string[];
+}
+
+/**
+ * Takes the `@import` and `@font-face` rules out of a theme, as they don't work inside a Tailwind
+ * style block: the Tailwind browser compiler handles `@import` itself and doesn't load remote
+ * stylesheets, and an `@font-face` nested in a slide selector (`#slide-2 { ... }`) is ignored.
+ * Add the rules to a plain `<style>` element with `getThemeAtRulesStyle`.
+ *
+ * @param css - The CSS of the theme
+ * @param atRules - Collects the `@import` and `@font-face` rules of the theme
+ * @returns The CSS of the theme without its `@import` and `@font-face` rules
+ */
+export const extractThemeAtRules = (css: string, atRules: ThemeAtRules): string =>
+  css
+    .replace(/@import\s+(?:url\([^)]*\)|"[^"]*"|'[^']*')[^;]*;/g, (rule) => {
+      if (!atRules.imports.includes(rule)) {
+        atRules.imports.push(rule);
+      }
+      return '';
+    })
+    .replace(/@font-face\s*\{[^}]*\}/g, (rule) => {
+      if (!atRules.fontFaces.includes(rule)) {
+        atRules.fontFaces.push(rule);
+      }
+      return '';
+    });
+
+/**
+ * Returns a plain `<style>` element with the `@import` and `@font-face` rules of the themes. The
+ * `@import` rules come first, as the browser ignores an `@import` after other rules.
+ */
+export const getThemeAtRulesStyle = ({ imports, fontFaces }: ThemeAtRules): string =>
+  imports.length || fontFaces.length
+    ? `<style>\n${[...imports, ...fontFaces].join('\n')}\n</style>`
+    : '';

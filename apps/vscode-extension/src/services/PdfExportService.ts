@@ -4,13 +4,16 @@ import { Subscription } from '../models';
 import { Extension } from './Extension';
 import { DemoFileProvider, Logger, Slides } from '.';
 import {
+  extractThemeAtRules,
   getAbsolutePath,
   getTheme,
+  getThemeAtRulesStyle,
   parseSlideFile,
   readFile,
   rebaseCssUrls,
   resolveSlideCodeFiles,
   scopeSlideStyles,
+  ThemeAtRules,
   sortFiles,
   writeFile,
 } from '../utils';
@@ -453,6 +456,8 @@ export class PdfExportService {
 
     const customThemes = [];
     const customThemeUrls = [];
+    // The `@import` and `@font-face` rules of the custom themes, which go in a plain style block
+    const themeAtRules: ThemeAtRules = { imports: [], fontFaces: [] };
     const customTheme = extension.getSetting<string>(Config.slides.customTheme);
     if (customTheme) {
       if (customTheme.startsWith('http')) {
@@ -461,7 +466,9 @@ export class PdfExportService {
         const themeUri = Uri.joinPath(workspaceFolder.uri, customTheme);
         const theme = await readFile(themeUri);
         if (theme) {
-          customThemes.push(rebaseCssUrls(theme, themeUri.toString()));
+          customThemes.push(
+            extractThemeAtRules(rebaseCssUrls(theme, themeUri.toString()), themeAtRules),
+          );
         }
       }
     }
@@ -519,7 +526,8 @@ export class PdfExportService {
 
     for (const slide of allSlides) {
       if (slide) {
-        const css = await PdfExportService.getCustomTheme(slide.customTheme || '');
+        const slideTheme = await PdfExportService.getCustomTheme(slide.customTheme || '');
+        const css = slideTheme ? extractThemeAtRules(slideTheme, themeAtRules) : undefined;
         const slideBg =
           slide.image &&
           slide.layout !== SlideLayout.ImageLeft &&
@@ -594,7 +602,9 @@ ${css ? `<style type="text/tailwindcss">#slide-${index + 1} { ${css} }</style>` 
     // Add the themes to the HTML
     for (const [theme, slides] of Object.entries(slideThemes)) {
       if (slides.length > 0) {
-        const slideIds = slides.map((slideIndex) => `#slide-${slideIndex}`).join(', ');
+        // `:where()` keeps the theme scoped to its slides without adding specificity, so the global
+        // custom theme (added after it) and the per-slide custom theme (scoped with `#slide-N`) win
+        const slideIds = slides.map((slideIndex) => `:where(#slide-${slideIndex})`).join(', ');
 
         if (theme === SlideTheme.default) {
           html += `<style type="text/tailwindcss">${slideIds} { ${defaultTheme} }</style>`;
@@ -615,6 +625,7 @@ ${css ? `<style type="text/tailwindcss">#slide-${index + 1} { ${css} }</style>` 
     }
 
     html += `
+        ${getThemeAtRulesStyle(themeAtRules)}
         ${customThemes.length ? `<style type="text/tailwindcss">${customThemes.join('\n')}</style>` : ``}
         ${customThemeUrls.map((url) => `<link rel="stylesheet" href="${url}">`).join('\n')}
       </body>
